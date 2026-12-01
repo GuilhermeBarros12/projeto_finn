@@ -275,6 +275,22 @@ describe("chat do assistente", () => {
     expect(sent.system[1]?.text).toMatch(/^Hoje é \d{4}-\d{2}-\d{2}\.$/);
   });
 
+  it("aceita resposta longa do assistente no histórico, cortada no limite", async () => {
+    model.mockResolvedValueOnce(textResponse("Ok."));
+
+    const response = await ask({
+      messages: [
+        { role: "user", content: "Oi" },
+        { role: "assistant", content: "a".repeat(6000) },
+        { role: "user", content: "E agora?" },
+      ],
+    });
+
+    const sent = model.mock.calls[0]?.[0] as AgentModelRequest;
+    expect(response.status).toBe(200);
+    expect(sent.messages[1]?.content).toHaveLength(4000);
+  });
+
   it("não expõe detalhes quando o modelo falha", async () => {
     model.mockRejectedValueOnce(new Error("chave secreta vazou"));
 

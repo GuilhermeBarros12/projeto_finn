@@ -131,7 +131,7 @@ describe("recorrências", () => {
     ...extra,
   });
 
-  it("lista a que acaba em 1 mês e ignora a com data final e a que acaba em 6 meses", async () => {
+  it("lista a que acaba em 1 mês e ignora a que já chegou ao fim e a que acaba em 6 meses", async () => {
     const acabando = await createTransaction(
       user.token,
       expense.id,
@@ -141,7 +141,7 @@ describe("recorrências", () => {
       user.token,
       expense.id,
       recurring(monthsFromToday(-10), {
-        recurrence: { endDate: monthsFromToday(5) },
+        recurrence: { endDate: monthsFromToday(1) },
         description: "Com fim",
       }),
     );
@@ -159,8 +159,71 @@ describe("recorrências", () => {
       description: "Assinatura",
       value: 100,
       type: "EXPENSE",
+      endDate: null,
       cardName: null,
     });
+  });
+
+  it("avisa a série com data final além dos 12 meses e renova só até a data final", async () => {
+    const created = await createTransaction(
+      user.token,
+      expense.id,
+      recurring(monthsFromToday(-10), { recurrence: { endDate: monthsFromToday(5) } }),
+    );
+    const recurrenceId = created.body.transaction.recurrenceId;
+
+    const ending = await api(user.token).get("/api/recurrences/ending");
+    const renew = await api(user.token).post(`/api/recurrences/${recurrenceId}/renew`);
+    const after = await api(user.token).get("/api/recurrences/ending");
+
+    expect(ending.body.recurrences).toHaveLength(1);
+    expect(ending.body.recurrences[0].endDate).toBe(monthsFromToday(5));
+    expect(renew.status).toBe(201);
+    expect(renew.body.transactions.map((item: { date: string }) => item.date.slice(0, 10))).toEqual(
+      [2, 3, 4, 5].map(monthsFromToday),
+    );
+    expect(after.body.recurrences).toEqual([]);
+  });
+
+  it("continua avisando a série cujo último lançamento já passou", async () => {
+    await createTransaction(user.token, expense.id, recurring(monthsFromToday(-14)));
+
+    const response = await api(user.token).get("/api/recurrences/ending");
+
+    expect(response.body.recurrences).toHaveLength(1);
+    expect(response.body.recurrences[0].lastDate).toBe(monthsFromToday(-3));
+  });
+
+  it("dois pedidos de renovação ao mesmo tempo geram uma única extensão", async () => {
+    const created = await createTransaction(
+      user.token,
+      expense.id,
+      recurring(monthsFromToday(-10)),
+    );
+    const recurrenceId = created.body.transaction.recurrenceId;
+
+    const responses = await Promise.all([
+      api(user.token).post(`/api/recurrences/${recurrenceId}/renew`),
+      api(user.token).post(`/api/recurrences/${recurrenceId}/renew`),
+    ]);
+    const list = await api(user.token).get("/api/transactions?limit=100");
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(list.body.meta.total).toBe(24);
+  });
+
+  it("não renova depois de encerrar", async () => {
+    const created = await createTransaction(
+      user.token,
+      expense.id,
+      recurring(monthsFromToday(-10)),
+    );
+    const recurrenceId = created.body.transaction.recurrenceId;
+
+    await api(user.token).patch(`/api/recurrences/${recurrenceId}/finish`);
+    const renew = await api(user.token).post(`/api/recurrences/${recurrenceId}/renew`);
+
+    expect(renew.status).toBe(409);
   });
 
   it("renew cria 12 lançamentos mantendo o dia âncora e finish tira da lista", async () => {

@@ -73,6 +73,8 @@ export interface EndingRecurrence {
   value: number;
   type: TransactionType;
   lastDate: string;
+  /** Data final escolhida no cadastro; nula quando a série não tem fim. */
+  endDate: string | null;
   cardName: string | null;
 }
 

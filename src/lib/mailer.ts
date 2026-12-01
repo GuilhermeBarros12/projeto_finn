@@ -75,3 +75,26 @@ export const sendPasswordResetEmail = async (
 
   await sendEmail({ to, subject: "Redefinir sua senha do Finn", html, text });
 };
+
+export const sendVerificationEmail = async (
+  to: string,
+  name: string,
+  url: string,
+): Promise<void> => {
+  const text = [
+    `Olá, ${name}.`,
+    "",
+    "Confirme o seu e-mail para começar a usar o Finn (o link vale por 24 horas):",
+    url,
+    "",
+    "Se não foi você que criou a conta, ignore este e-mail.",
+  ].join("\n");
+
+  const html = `<p>Olá, ${escapeHtml(name)}.</p>
+<p>Confirme o seu e-mail para começar a usar o Finn.</p>
+<p><a href="${escapeHtml(url)}">Confirmar e-mail</a></p>
+<p>O link vale por 24 horas.</p>
+<p>Se não foi você que criou a conta, ignore este e-mail.</p>`;
+
+  await sendEmail({ to, subject: "Confirme seu e-mail no Finn", html, text });
+};

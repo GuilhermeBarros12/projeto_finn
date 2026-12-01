@@ -52,7 +52,7 @@ describe("cadastro", () => {
     expect(await prisma.user.count()).toBe(0);
   });
 
-  it("recusa e-mail repetido", async () => {
+  it("não cria outra conta com e-mail repetido e responde como se fosse nova", async () => {
     const user = await createUser();
     const response = await authPost("/sign-up/email", {
       name: "Outra",
@@ -60,8 +60,11 @@ describe("cadastro", () => {
       password: "outra-senha-123",
     });
 
-    expect(response.status).toBe(422);
+    // A mesma resposta do cadastro novo: quem tenta não descobre que o e-mail já tem conta.
+    expect(response.status).toBe(200);
+    expect(response.body.token).toBeNull();
     expect(await prisma.user.count()).toBe(1);
+    expect(sentEmails).toHaveLength(0);
   });
 });
 
@@ -90,7 +93,8 @@ describe("login", () => {
 
   it("aceita a senha bcrypt de quem já tinha conta antes do Better Auth", async () => {
     const user = await prisma.user.create({
-      data: { name: "Antiga", email: "antiga@finn.test" },
+      // Contas anteriores à confirmação de e-mail foram marcadas como confirmadas na migration.
+      data: { name: "Antiga", email: "antiga@finn.test", emailVerified: true },
     });
     await prisma.account.create({
       data: {

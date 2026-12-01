@@ -76,11 +76,16 @@ export function AuthPage({
 
     try {
       if (mode === "register") {
-        // O cadastro já abre a sessão.
-        await api.post("/auth/sign-up/email", body);
-        onAuthenticated();
+        // A sessão só abre depois de confirmar o e-mail: o link do e-mail volta para "/" já
+        // conectado. A resposta é a mesma para e-mail novo e já cadastrado.
+        await api.post("/auth/sign-up/email", { ...body, callbackURL: "/" });
+        setMode("login");
+        setSuccess(
+          `Enviamos um link de confirmação para ${body.email}. Abra-o para entrar; ele vale por 24 horas.`,
+        );
       } else if (mode === "login") {
-        await api.post("/auth/sign-in/email", body);
+        // Sem e-mail confirmado o login responde 403 e o servidor manda outro link.
+        await api.post("/auth/sign-in/email", { ...body, callbackURL: "/" });
         onAuthenticated();
       } else if (mode === "forgot") {
         await api.post("/auth/request-password-reset", {

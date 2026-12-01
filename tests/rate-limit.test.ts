@@ -34,6 +34,21 @@ describe("limite de tentativas", () => {
     expect(blocked.headers["retry-after"]).toBeDefined();
   });
 
+  it("conta as falhas por e-mail: quem erra não bloqueia o login dos outros", async () => {
+    const attempt = (email: string) =>
+      request(app)
+        .post("/api/auth/sign-in/email")
+        .set("Origin", "http://localhost:5173")
+        .send({ email, password: "tentativa" });
+
+    for (let failure = 0; failure < 3; failure += 1) {
+      expect((await attempt("insistente@finn.test")).status).toBe(401);
+    }
+
+    expect((await attempt("INSISTENTE@finn.test")).status).toBe(429);
+    expect((await attempt("outra-pessoa@finn.test")).status).toBe(401);
+  });
+
   describe("pedidos de redefinição de senha", () => {
     const attempt = (email: string) =>
       request(app)

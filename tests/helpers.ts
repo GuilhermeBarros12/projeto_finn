@@ -1,5 +1,6 @@
 import request from "supertest";
 import { app } from "../src/app";
+import { sentEmails } from "../src/lib/mailer";
 import { prisma } from "../src/lib/prisma";
 
 export interface TestUser {
@@ -48,15 +49,21 @@ export const createUser = async (): Promise<TestUser> => {
   const email = `pessoa${sequence}@finn.test`;
   const password = "senha-segura-123";
 
-  // O cadastro já abre a sessão.
+  // O cadastro não abre sessão antes de confirmar o e-mail; aqui a confirmação vai direto no
+  // banco, e o fluxo do link fica em tests/email-verification.test.ts.
   const created = await authPost("/sign-up/email", { name: "Pessoa", email, password });
+  await prisma.user.update({ where: { email }, data: { emailVerified: true } });
+  // Tira o e-mail de confirmação da caixa dos testes, que contam os e-mails enviados.
+  const confirmation = sentEmails.findIndex((sent) => sent.to === email);
+  if (confirmation >= 0) sentEmails.splice(confirmation, 1);
+  const session = await signIn(email, password);
 
   return {
     id: created.body.user.id,
     email,
     password,
-    token: created.headers["set-auth-token"] as string,
-    cookie: sessionCookieFrom(created),
+    token: session.token,
+    cookie: session.cookie,
   };
 };
 
