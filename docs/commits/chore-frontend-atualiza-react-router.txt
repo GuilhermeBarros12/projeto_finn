@@ -1,0 +1,16 @@
+Atualizar o react-router do frontend para destravar o npm audit do CI
+
+chore-frontend-atualiza-react-router
+
+Resumo
+O npm audit do frontend passou a acusar alertas novos no react-router 7.18.4 e anteriores (um de severidade alta), o que derrubava o job frontend do CI e, por consequência, pulava o job docker. A maioria dos alertas afeta o modo com SSR, que o Finn não usa, mas a atualização é compatível e barata.
+
+Arquivos alterados
+- frontend/package-lock.json: react-router e react-router-dom 7.18.7, via npm audit fix.
+
+Regras preservadas
+- Nenhuma mudança de código ou de API.
+
+Validação executada
+- npm audit --omit=dev --audit-level=high sem vulnerabilidades no frontend.
+- Testes do frontend (89) e build passaram.
