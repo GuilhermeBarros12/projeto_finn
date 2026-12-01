@@ -1,0 +1,26 @@
+Corrigir os achados da auditoria de segurança que se confirmaram no código
+
+fix-seguranca-correcoes-da-auditoria
+
+Resumo
+A auditoria externa (AUDITORIA_SEGURANCA_FINN.md) foi conferida contra o código. Cinco achados eram bugs reais e baratos de corrigir: limite de login por IP atrás da Vercel, recorrência com data final que parava em 12 meses sem aviso, renovação duplicada, chat que travava depois de uma resposta longa e cadastro sem confirmação de e-mail. Os demais ficaram para depois ou foram descartados por já estarem cobertos (índice de cartão padrão, CSRF com SameSite=Lax, isolamento por userId) ou por serem desproporcionais ao tamanho do Finn.
+
+Arquivos alterados
+- src/middlewares/rate-limit.middleware.ts e src/app.ts: login e cadastro contam por e-mail (emailKey), não por IP; teto folgado por IP (authIpLimiter) para cadastro e redefinição.
+- src/services/recurrence.service.ts: ending() avisa séries com data final além dos meses gerados e as já vencidas; renew() respeita a data final, trava a série com FOR UPDATE e responde 409 se já foi renovada; finish() usa a mesma trava.
+- src/schemas/agent.schema.ts e frontend/src/pages/AssistantPage.tsx: a resposta do assistente é cortada em 4000 caracteres no histórico, em vez de ser recusada.
+- src/lib/auth.ts e src/lib/mailer.ts: requireEmailVerification, envio do link no cadastro e no login sem confirmação, link de 24 horas que já abre a sessão.
+- prisma/migrations/20261201120000_verify_existing_emails: marca as contas existentes como confirmadas.
+- frontend/src/pages/AuthPage.tsx e frontend/src/lib/auth-errors.ts: aviso de confirmação após o cadastro e mensagens de EMAIL_NOT_VERIFIED e TOKEN_EXPIRED.
+- frontend/src/pages/DashboardPage.tsx e frontend/src/types.ts: aviso de recorrência com endDate e "terminou em" para as vencidas.
+- tests/: email-verification.test.ts (novo), recurrences, rate-limit, agent, auth, signup-allowlist e helpers (createUser confirma o e-mail no banco).
+- docs/AUTENTICACAO.md e CLAUDE.md.
+
+Regras preservadas
+- Cadastro repetido e e-mail fora de SIGNUP_ALLOWED_EMAILS respondem igual ao cadastro novo, sem revelar quem tem conta.
+- Vínculo automático entre senha e Google continua desligado.
+
+Validação executada
+- format:check, lint, check e build do frontend sem erros.
+- API: 229 testes passaram (banco finn_test local). Frontend: 89 testes passaram.
+- Não foi testado no navegador. Em produção, rodar o job finn-migrate antes do deploy da API.

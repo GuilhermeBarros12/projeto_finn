@@ -7,6 +7,7 @@ import type { AgentMessage } from "../types";
 
 // Número ímpar: com a conversa alternando, o recorte sempre começa em uma mensagem da pessoa.
 const MAX_HISTORY = 19;
+const MAX_MESSAGE_CHARS = 4000;
 
 const suggestions = [
   "Quanto gastei este mês?",
@@ -38,7 +39,10 @@ export default function AssistantPage() {
 
     try {
       const response = await api.post<{ reply: string }>("/agent/chat", {
-        messages: history.slice(-MAX_HISTORY),
+        // A resposta longa vai cortada no histórico, como a API faria, para caber no corpo.
+        messages: history
+          .slice(-MAX_HISTORY)
+          .map((message) => ({ ...message, content: message.content.slice(0, MAX_MESSAGE_CHARS) })),
       });
       setMessages([...history, { role: "assistant", content: response.data.reply }]);
     } catch (requestError) {
@@ -122,7 +126,7 @@ export default function AssistantPage() {
             className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-finn-forest focus:bg-white focus:ring-4 focus:ring-finn-lime/30"
             aria-label="Pergunta para o assistente"
             placeholder="Pergunte sobre seu dinheiro"
-            maxLength={4000}
+            maxLength={MAX_MESSAGE_CHARS}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />

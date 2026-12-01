@@ -4,7 +4,7 @@ import { api } from "../api";
 import { RecentTransactions } from "../components/RecentTransactions";
 import { StatCard } from "../components/StatCard";
 import { TransactionModal } from "../components/TransactionModal";
-import { apiErrorMessage, currentMonth, money } from "../lib/format";
+import { apiErrorMessage, currentMonth, money, todayInput } from "../lib/format";
 import type {
   Card,
   Category,
@@ -20,6 +20,18 @@ interface DashboardPageProps {
   refreshCards?: () => Promise<void>;
   onCategories: () => void;
 }
+
+const monthYear = (isoDate: string): string => `${isoDate.slice(5, 7)}/${isoDate.slice(0, 4)}`;
+
+/** A série com data final ainda tem meses a lançar; a sem fim termina no último lançamento. */
+const endingMessage = (recurrence: EndingRecurrence): string => {
+  const last = monthYear(recurrence.lastDate);
+  if (recurrence.endDate) {
+    return `${recurrence.description} tem lançamentos até ${last}, mas vai até ${monthYear(recurrence.endDate)}.`;
+  }
+  const verb = recurrence.lastDate < todayInput() ? "terminou" : "termina";
+  return `${recurrence.description} ${verb} em ${last}.`;
+};
 
 export default function DashboardPage({
   categories,
@@ -133,17 +145,14 @@ export default function DashboardPage({
           key={recurrence.id}
           className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900"
         >
-          <span>
-            {recurrence.description} termina em {recurrence.lastDate.slice(5, 7)}/
-            {recurrence.lastDate.slice(0, 4)}.
-          </span>
+          <span>{endingMessage(recurrence)}</span>
           <span className="flex gap-2">
             <button
               disabled={resolvingId === recurrence.id}
               onClick={() => void resolveRecurrence(recurrence, "renew")}
               className="rounded-full bg-white px-4 py-2 font-semibold hover:bg-amber-100"
             >
-              Renovar por 12 meses
+              {recurrence.endDate ? "Lançar os próximos meses" : "Renovar por 12 meses"}
             </button>
             <button
               disabled={resolvingId === recurrence.id}

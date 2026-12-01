@@ -4,7 +4,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
 import { env } from "../config/env";
-import { sendPasswordResetEmail } from "./mailer";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./mailer";
 import { prisma } from "./prisma";
 
 export const PASSWORD_SALT_ROUNDS = 12;
@@ -39,6 +39,9 @@ export const auth = betterAuth({
   plugins: [bearer()],
   emailAndPassword: {
     enabled: true,
+    // Sem confirmar o e-mail não há sessão: ninguém ocupa o endereço de outra pessoa. O cadastro
+    // repetido responde igual ao novo, para não revelar quem tem conta.
+    requireEmailVerification: true,
     minPasswordLength: 8,
     // Mantém o bcrypt que o Finn sempre usou: quem já tem conta entra sem trocar a senha.
     password: {
@@ -58,6 +61,16 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       await sendPasswordResetEmail(user.email, user.name, url);
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    // Quem tenta entrar sem ter confirmado recebe outro link; o limite de login vale aqui também.
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    expiresIn: ONE_DAY,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmail(user.email, user.name, url);
     },
   },
   // Sem vínculo automático: quem criou a conta com senha não vira dono do e-mail de outra

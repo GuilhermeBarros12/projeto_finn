@@ -35,6 +35,7 @@ describe("login e cadastro", () => {
     expect(api.post).toHaveBeenCalledWith("/auth/sign-in/email", {
       email: "ana@finn.test",
       password: "senha-segura-123",
+      callbackURL: "/",
     });
     await waitFor(() => expect(onAuthenticated).toHaveBeenCalled());
   });
@@ -52,7 +53,7 @@ describe("login e cadastro", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha inválidos.");
   });
 
-  it("cadastra e já entra, sem pedir o login de novo", async () => {
+  it("cadastra e pede a confirmação do e-mail antes de entrar", async () => {
     const onAuthenticated = vi.fn();
     render(<AuthPage onAuthenticated={onAuthenticated} />);
 
@@ -66,8 +67,26 @@ describe("login e cadastro", () => {
       name: "Ana",
       email: "ana@finn.test",
       password: "senha-segura-123",
+      callbackURL: "/",
     });
-    await waitFor(() => expect(onAuthenticated).toHaveBeenCalled());
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Enviamos um link de confirmação para ana@finn.test",
+    );
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument();
+    expect(onAuthenticated).not.toHaveBeenCalled();
+  });
+
+  it("avisa quem tenta entrar sem ter confirmado o e-mail", async () => {
+    vi.mocked(api.post).mockRejectedValue(
+      apiError(403, { code: "EMAIL_NOT_VERIFIED", message: "Email not verified" }),
+    );
+    render(<AuthPage onAuthenticated={vi.fn()} />);
+
+    await userEvent.type(screen.getByLabelText("E-mail"), "ana@finn.test");
+    await userEvent.type(screen.getByLabelText("Senha"), "senha-segura-123");
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Confirme seu e-mail");
   });
 });
 

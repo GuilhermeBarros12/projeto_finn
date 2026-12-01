@@ -27,10 +27,17 @@ describe("cadastro restrito por e-mail", () => {
     expect((await signup("OUTRA@finn.test")).status).toBe(200);
   });
 
-  it("recusa qualquer outro e-mail com 403", async () => {
+  it("não cria conta para outro e-mail, com a mesma resposta do cadastro aceito", async () => {
+    const { prisma } = await import("../src/lib/prisma.js");
+    const { sentEmails } = await import("../src/lib/mailer.js");
+    sentEmails.length = 0;
+
     const response = await signup("estranho@finn.test");
 
-    expect(response.status).toBe(403);
-    expect(response.body.message).toContain("fechado");
+    // Com a confirmação de e-mail, o Better Auth responde igual para não revelar quem pode entrar.
+    expect(response.status).toBe(200);
+    expect(response.body.token).toBeNull();
+    expect(await prisma.user.count()).toBe(0);
+    expect(sentEmails).toHaveLength(0);
   });
 });

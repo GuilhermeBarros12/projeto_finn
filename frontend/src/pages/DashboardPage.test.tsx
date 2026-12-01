@@ -28,7 +28,8 @@ describe("DashboardPage", () => {
                 description: "Netflix",
                 value: 55,
                 type: "EXPENSE",
-                lastDate: "2027-01-10",
+                lastDate: "2099-01-10",
+                endDate: null,
                 cardName: null,
               },
             ],
@@ -42,11 +43,44 @@ describe("DashboardPage", () => {
     }) as never);
     render(<DashboardPage categories={[]} onCategories={vi.fn()} />);
 
-    expect(await screen.findByText(/Netflix termina em 01\/2027\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Netflix termina em 01\/2099\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Renovar por 12 meses" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/recurrences/r1/renew"));
     await waitFor(() => expect(screen.queryByText(/Netflix termina/)).not.toBeInTheDocument());
+  });
+
+  it("mostra a série com data final que ainda tem meses e a que já passou do último lançamento", async () => {
+    vi.mocked(api.get).mockImplementation((async (url: string) => {
+      if (url === "/recurrences/ending") {
+        const base = { value: 55, type: "EXPENSE", cardName: null };
+        return {
+          data: {
+            recurrences: [
+              {
+                ...base,
+                id: "r1",
+                description: "Aluguel",
+                lastDate: "2099-01-10",
+                endDate: "2099-06-10",
+              },
+              { ...base, id: "r2", description: "Academia", lastDate: "2020-01-10", endDate: null },
+            ],
+          },
+        };
+      }
+      if (url === "/dashboard/summary") {
+        return { data: { totalIncome: 0, totalExpense: 0, netBalance: 0 } };
+      }
+      return { data: { data: [] } };
+    }) as never);
+    render(<DashboardPage categories={[]} onCategories={vi.fn()} />);
+
+    expect(
+      await screen.findByText("Aluguel tem lançamentos até 01/2099, mas vai até 06/2099."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lançar os próximos meses" })).toBeInTheDocument();
+    expect(screen.getByText("Academia terminou em 01/2020.")).toBeInTheDocument();
   });
 
   it("'Deixar terminar' chama o encerramento", async () => {

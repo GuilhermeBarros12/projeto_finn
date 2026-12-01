@@ -74,9 +74,10 @@ sob `/api`.
   `SameSite=Lax` (o retorno do Google exige Lax), guardada na tabela `Session`; `ensureAuthenticated`
   consulta `auth.api.getSession`, e o mesmo token vale em `Authorization: Bearer`, para o aplicativo
   futuro. Senhas continuam bcrypt, na tabela `Account` (`providerId = "credential"`); `User` não tem
-  senha. "Esqueci a senha" envia o link por `src/lib/mailer.ts` (Resend), que vale 1 hora, uma vez, e
+  senha. O login com senha exige e-mail confirmado: o cadastro só envia o link, e `createUser` dos
+  testes confirma direto no banco. "Esqueci a senha" envia o link por `src/lib/mailer.ts` (Resend), que vale 1 hora, uma vez, e
   derruba as sessões. Os limites de tentativas são do Express (`rate-limit.middleware.ts`), não do
-  Better Auth. O vínculo automático entre senha e Google está desligado de propósito. Nunca guarde
+  Better Auth, e contam por e-mail, porque atrás da Vercel todos chegam com o mesmo IP. O vínculo automático entre senha e Google está desligado de propósito. Nunca guarde
   sessão em `localStorage`. Detalhes em `docs/AUTENTICACAO.md`.
 - **Cartões e faturas:** a fatura não é guardada: `src/lib/billing-calendar.ts` a calcula a partir
   de `closingDay` e `dueDay` do cartão, e ela é identificada pelo mês do **vencimento** ("fatura de
