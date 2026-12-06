@@ -86,6 +86,10 @@ sob `/api`.
   (`scope=FOLLOWING` age no lançamento e nos seguintes do grupo). Todo lançamento `CREDIT_CARD` tem
   `cardId`, garantido por um `CHECK` no banco. O dashboard e as metas continuam agregando pela
   data de cada lançamento.
+- **Saldo em conta:** `GET/PUT/DELETE /api/dashboard/balance`. É o saldo inicial de `User`
+  (`openingBalance` e `openingBalanceDate`, juntos ou nulos) somado às receitas e descontadas as
+  despesas de conta, da data inicial até hoje. Compras `CREDIT_CARD` e lançamentos futuros ficam de
+  fora, porque o pagamento da fatura não é modelado. O saldo inicial não é receita.
 - **Exportação:** faz streaming em lotes com cursor (`TransactionService.iterate`) e neutraliza
   fórmulas no CSV (`csvValue`). Não carregue o histórico inteiro em memória.
 

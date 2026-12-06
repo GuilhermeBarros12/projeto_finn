@@ -57,6 +57,65 @@ describe("TransactionModal", () => {
     expect(screen.queryByRole("option", { name: "Categoria gasto" })).not.toBeInTheDocument();
   });
 
+  describe("aberto pela tela de uma fatura", () => {
+    const card: Card = {
+      id: "c1",
+      name: "Nubank",
+      closingDay: 25,
+      dueDay: 5,
+      isDefault: true,
+      status: true,
+      datesConfirmedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const period = {
+      cardId: "c1",
+      label: "fatura de outubro de 2026",
+      start: "2026-08-25",
+      end: "2026-09-24",
+    };
+    const openFromInvoice = (defaultDate: string) =>
+      render(
+        <TransactionModal
+          categories={categories}
+          cards={[card]}
+          defaultOrigin="CREDIT_CARD"
+          defaultCardId="c1"
+          defaultDate={defaultDate}
+          invoicePeriod={period}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+
+    it("envia a data do período da fatura, mesmo fechada", async () => {
+      vi.mocked(api.post).mockResolvedValue({ data: {} });
+      openFromInvoice("2026-09-24");
+
+      await userEvent.type(screen.getByPlaceholderText("Descrição"), "Compra antiga");
+      await userEvent.type(screen.getByLabelText("Valor em reais"), "5000");
+      await userEvent.selectOptions(screen.getByLabelText("Categoria"), "gasto");
+      await userEvent.click(screen.getByRole("button", { name: "Salvar transação" }));
+
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith(
+          "/transactions",
+          expect.objectContaining({
+            date: "2026-09-24",
+            paymentMethod: "CREDIT_CARD",
+            cardId: "c1",
+            value: 50,
+          }),
+        ),
+      );
+    });
+
+    it("avisa quando a data escolhida leva a compra para outra fatura", () => {
+      openFromInvoice("2026-09-25");
+
+      expect(screen.getByRole("alert")).toHaveTextContent("fora da fatura de outubro de 2026");
+    });
+  });
+
   it("preenche a data de hoje no calendário local", () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 5, 22, 30), toFake: ["Date"] });
     render(<TransactionModal categories={categories} onClose={vi.fn()} onSaved={vi.fn()} />);

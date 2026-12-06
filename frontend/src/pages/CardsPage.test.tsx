@@ -152,4 +152,40 @@ describe("CardDetailPage", () => {
     expect(await screen.findByText("Fatura de dezembro de 2026")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith("/cards/c1/invoices/current");
   });
+
+  it("lança numa fatura fechada com data do período dela, não com a data de hoje", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 6, 12), toFake: ["Date"] });
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        invoice: {
+          ...invoice(10),
+          start: "2026-08-25",
+          end: "2026-09-24",
+          closingDate: "2026-09-25",
+          dueDate: "2026-10-05",
+          status: "CLOSED",
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/cartoes/c1?ano=2026&mes=10"]}>
+        <Routes>
+          <Route
+            path="/cartoes/:cardId"
+            element={<CardDetailPage cards={[card]} categories={[]} />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Fatura de outubro de 2026");
+    await userEvent.click(screen.getByRole("button", { name: /Novo lançamento no cartão/ }));
+    vi.useRealTimers();
+
+    expect(screen.getByRole("button", { name: "Data" })).toHaveTextContent("24/09/2026");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Compras de 25/08/2026 a 24/09/2026 entram na fatura de outubro de 2026.",
+    );
+  });
 });

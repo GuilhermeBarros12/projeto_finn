@@ -84,6 +84,13 @@ export interface Summary {
   netBalance: number;
 }
 
+/** Saldo acumulado da conta: não inclui compras no cartão nem lançamentos futuros. */
+export interface AccountBalance {
+  balance: number;
+  openingBalance: number | null;
+  openingBalanceDate: string | null; // AAAA-MM-DD
+}
+
 export interface CategoryTotal {
   category: Pick<Category, "id" | "name" | "icon" | "color">;
   total: number;

@@ -7,7 +7,7 @@ import { CategoryIcon } from "../components/CategoryIcon";
 import { TransactionBadges } from "../components/TransactionBadges";
 import { TransactionModal } from "../components/TransactionModal";
 import { MONTHS } from "../lib/calendar";
-import { apiErrorMessage, formatDate, money } from "../lib/format";
+import { apiErrorMessage, formatDate, money, todayInput } from "../lib/format";
 import type {
   Card,
   CardOverview,
@@ -194,6 +194,30 @@ export default function CardsPage({ cards, refreshCards }: CardsPageProps) {
   );
 }
 
+/**
+ * Lançar pela tela de uma fatura deve cair nela, mesmo fechada: a compra antiga entra com uma
+ * data do período dessa fatura em vez de hoje, que levaria para a fatura atual.
+ */
+const invoiceDefaults = (invoice: Invoice, cardId: string) => {
+  const today = todayInput();
+  const defaultDate =
+    today >= invoice.start && today <= invoice.end
+      ? today
+      : invoice.end < today
+        ? invoice.end
+        : invoice.start;
+
+  return {
+    defaultDate,
+    invoicePeriod: {
+      cardId,
+      label: `fatura de ${MONTHS[invoice.ref.month - 1]} de ${invoice.ref.year}`,
+      start: invoice.start,
+      end: invoice.end,
+    },
+  };
+};
+
 interface CardDetailPageProps {
   cards: Card[];
   categories: Category[];
@@ -348,6 +372,7 @@ export function CardDetailPage({ cards, categories }: CardDetailPageProps) {
           initial={editing}
           defaultOrigin="CREDIT_CARD"
           defaultCardId={cardId}
+          {...(invoice && !editing ? invoiceDefaults(invoice, cardId) : {})}
           onClose={() => {
             setCreating(false);
             setEditing(undefined);

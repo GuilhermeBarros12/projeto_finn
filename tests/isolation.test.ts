@@ -165,6 +165,18 @@ describe("isolamento entre usuários", () => {
     expect(byOrigin.body).toEqual({ account: 0, creditCard: 0 });
   });
 
+  it("guarda o saldo em conta de cada pessoa separado", async () => {
+    await api(alice.token).put("/api/dashboard/balance").send({ value: 5000, date: "2026-01-01" });
+
+    const bobBalance = await api(bob.token).get("/api/dashboard/balance");
+    await api(bob.token).delete("/api/dashboard/balance");
+    const aliceBalance = await api(alice.token).get("/api/dashboard/balance");
+
+    expect(bobBalance.body).toEqual({ balance: 0, openingBalance: null, openingBalanceDate: null });
+    expect(aliceBalance.body.openingBalance).toBe(5000);
+    expect(aliceBalance.body.balance).toBe(4900);
+  });
+
   it("não vaza dados na exportação", async () => {
     const csv = await api(bob.token).get("/api/exports/transactions?format=csv");
     const json = await api(bob.token).get("/api/exports/transactions?format=json");

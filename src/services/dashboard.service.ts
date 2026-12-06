@@ -1,6 +1,7 @@
 import { Prisma, type CategoryType, type PaymentMethod } from "../../generated/prisma/client";
+import { calendarDay } from "../lib/dates";
 import { prisma } from "../lib/prisma";
-import type { DashboardPeriodInput } from "../schemas/dashboard.schema";
+import type { DashboardPeriodInput, OpeningBalanceInput } from "../schemas/dashboard.schema";
 
 export interface DashboardSummary {
   period: DashboardPeriodInput;
@@ -18,6 +19,14 @@ export interface CategoryTotal {
 export interface OriginTotals {
   account: number;
   creditCard: number;
+}
+
+export interface AccountBalance {
+  /** Saldo inicial mais receitas e menos despesas de conta até hoje. */
+  balance: number;
+  openingBalance: number | null;
+  /** Dia de partida, AAAA-MM-DD: lançamentos desse dia em diante entram no saldo. */
+  openingBalanceDate: string | null;
 }
 
 const ZERO = new Prisma.Decimal(0);
@@ -115,5 +124,58 @@ export class DashboardService {
     }
 
     return { account: account.toNumber(), creditCard: creditCard.toNumber() };
+  }
+
+  /**
+   * Saldo acumulado da conta. Compras no cartão ficam de fora: elas só saem da conta quando a
+   * fatura é paga, e o pagamento da fatura não é um lançamento. Lançamentos futuros também ficam
+   * de fora, até chegar o dia deles.
+   */
+  async balance(userId: string): Promise<AccountBalance> {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { openingBalance: true, openingBalanceDate: true },
+    });
+
+    const groups = await prisma.transaction.groupBy({
+      by: ["type"],
+      where: {
+        userId,
+        paymentMethod: { in: ACCOUNT_METHODS },
+        date: {
+          lte: calendarDay(new Date()),
+          ...(user.openingBalanceDate ? { gte: user.openingBalanceDate } : {}),
+        },
+      },
+      _sum: { value: true },
+    });
+
+    const opening = user.openingBalance ?? ZERO;
+    const balance = opening
+      .plus(this.getTotalByType(groups, "INCOME"))
+      .minus(this.getTotalByType(groups, "EXPENSE"));
+
+    return {
+      balance: balance.toNumber(),
+      openingBalance: user.openingBalance?.toNumber() ?? null,
+      openingBalanceDate: user.openingBalanceDate?.toISOString().slice(0, 10) ?? null,
+    };
+  }
+
+  async setOpeningBalance(userId: string, input: OpeningBalanceInput): Promise<AccountBalance> {
+    await prisma.user.update({
+      where: { id: userId },
+      // Texto, não número: o Decimal recebe exatamente os centavos validados.
+      data: { openingBalance: input.value.toFixed(2), openingBalanceDate: input.date },
+    });
+    return this.balance(userId);
+  }
+
+  async clearOpeningBalance(userId: string): Promise<AccountBalance> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { openingBalance: null, openingBalanceDate: null },
+    });
+    return this.balance(userId);
   }
 }

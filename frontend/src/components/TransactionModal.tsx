@@ -65,6 +65,10 @@ interface TransactionModalProps {
   defaultType?: TransactionType;
   defaultOrigin?: "ACCOUNT" | "CREDIT_CARD";
   defaultCardId?: string;
+  /** Data inicial de um lançamento novo; sem ela, hoje. */
+  defaultDate?: string;
+  /** Fatura de onde o lançamento foi aberto: mostra o período e avisa se a data cai em outra. */
+  invoicePeriod?: { cardId: string; label: string; start: string; end: string };
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }
@@ -76,6 +80,8 @@ export function TransactionModal({
   defaultType = "EXPENSE",
   defaultOrigin = "ACCOUNT",
   defaultCardId,
+  defaultDate,
+  invoicePeriod,
   onClose,
   onSaved,
 }: TransactionModalProps) {
@@ -88,7 +94,9 @@ export function TransactionModal({
   const [method, setMethod] = useState(
     initial && initial.paymentMethod !== "CREDIT_CARD" ? initial.paymentMethod : "PIX",
   );
-  const [date, setDate] = useState(() => (initial ? toDateInput(initial.date) : todayInput()));
+  const [date, setDate] = useState(() =>
+    initial ? toDateInput(initial.date) : (defaultDate ?? todayInput()),
+  );
   const activeCards = useMemo(() => cards.filter((card) => card.status), [cards]);
   const [cardId, setCardId] = useState(
     () =>
@@ -173,6 +181,13 @@ export function TransactionModal({
   };
 
   const blocked = creditCard && !cardId;
+  // A fatura vem da data da compra; quem abriu pela fatura precisa ver quando ela muda de fatura.
+  const showInvoicePeriod = Boolean(
+    invoicePeriod && !initial && creditCard && cardId === invoicePeriod.cardId,
+  );
+  const outsideInvoice = Boolean(
+    invoicePeriod && (date < invoicePeriod.start || date > invoicePeriod.end),
+  );
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -428,6 +443,21 @@ export function TransactionModal({
             ))}
           </select>
         </div>
+        {showInvoicePeriod && invoicePeriod && (
+          <p
+            role={outsideInvoice ? "alert" : "status"}
+            className={
+              outsideInvoice
+                ? "rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800"
+                : "rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600"
+            }
+          >
+            {outsideInvoice
+              ? `Esta data fica fora da ${invoicePeriod.label}: a compra vai para a fatura do período dela.`
+              : `Compras de ${formatDate(invoicePeriod.start)} a ${formatDate(invoicePeriod.end)} entram na ${invoicePeriod.label}.`}
+            {mode === "INSTALLMENTS" && " As demais parcelas caem nas faturas seguintes."}
+          </p>
+        )}
         {mode === "RECURRING" && (
           <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
             <p>Repete todo mês, por 12 meses.</p>
