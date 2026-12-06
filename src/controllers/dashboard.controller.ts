@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { dashboardPeriodSchema } from "../schemas/dashboard.schema";
+import { dashboardPeriodSchema, openingBalanceSchema } from "../schemas/dashboard.schema";
 import { DashboardService } from "../services/dashboard.service";
 
 export class DashboardController {
@@ -27,5 +27,21 @@ export class DashboardController {
       dashboardPeriodSchema.parse(request.query),
     );
     response.status(200).json(totals);
+  };
+
+  balance = async (request: Request, response: Response): Promise<void> => {
+    response.status(200).json(await this.dashboardService.balance(request.userId!));
+  };
+
+  setOpeningBalance = async (request: Request, response: Response): Promise<void> => {
+    const balance = await this.dashboardService.setOpeningBalance(
+      request.userId!,
+      openingBalanceSchema.parse(request.body),
+    );
+    response.status(200).json(balance);
+  };
+
+  clearOpeningBalance = async (request: Request, response: Response): Promise<void> => {
+    response.status(200).json(await this.dashboardService.clearOpeningBalance(request.userId!));
   };
 }

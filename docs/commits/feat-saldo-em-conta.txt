@@ -1,0 +1,39 @@
+Saldo em conta no painel e compras em faturas fechadas
+feat-saldo-em-conta
+
+Resumo
+O painel ganha o card "Saldo em conta": saldo inicial informado pela pessoa, mais receitas e menos
+despesas de conta, da data inicial até hoje. Antes só havia o "Resultado do mês", e uma despesa no
+PIX não reduzia saldo nenhum. Também passa a ser possível lançar compras antigas numa fatura já
+fechada: o lançamento aberto pela fatura começa com uma data dentro do período dela, em vez de hoje.
+
+Arquivos alterados
+- prisma/schema.prisma e prisma/migrations/20261206120000_opening_balance: openingBalance (Decimal 15,2) e openingBalanceDate em User, com CHECK para os dois andarem juntos
+- src/schemas/common.schema.ts: signedMoneySchema, valor com sinal que aceita zero e negativo, com a mesma regra de centavos
+- src/schemas/dashboard.schema.ts: openingBalanceSchema, com data que não pode estar no futuro
+- src/services/dashboard.service.ts: balance, setOpeningBalance e clearOpeningBalance, somando em Decimal
+- src/controllers/dashboard.controller.ts e src/routes/dashboard.routes.ts: GET, PUT e DELETE /api/dashboard/balance
+- tests/balance.test.ts: cálculo, cartão e datas futuras de fora, saldo inicial com data de corte, zero, negativo, validações, remoção e resultado do mês intacto
+- tests/isolation.test.ts: saldo de uma pessoa não aparece nem é apagado por outra
+- frontend/src/components/OpeningBalanceModal.tsx: ajuste do saldo inicial, com valor, opção de negativo, data e remoção
+- frontend/src/components/StatCard.tsx: texto de apoio e ação opcionais
+- frontend/src/pages/DashboardPage.tsx e DashboardPage.test.tsx: card "Saldo em conta" e botão "Ajustar saldo"
+- frontend/src/types.ts: tipo AccountBalance
+- frontend/src/components/TransactionModal.tsx e TransactionModal.test.tsx: defaultDate e invoicePeriod, com aviso quando a data cai fora da fatura
+- frontend/src/pages/CardsPage.tsx e CardsPage.test.tsx: o lançamento aberto pela fatura usa a data e o período dela
+- CLAUDE.md: regra do saldo em conta
+
+Regras preservadas
+- Compras no cartão de crédito ficam fora do saldo, porque o pagamento da fatura não é modelado.
+- Lançamentos com data futura só entram no saldo quando o dia chega, calculado com calendarDay.
+- O saldo inicial não é receita: o resultado do mês não muda.
+- A fatura continua definida pela data da compra.
+
+Validação executada
+- npm run check: sem erros
+- npm run lint: sem erros
+- npx prettier --check nos arquivos alterados: ok
+- npm test: 22 arquivos, 238 testes passando
+- npm test --prefix frontend: 16 arquivos, 93 testes passando
+- npm run build --prefix frontend: sem erros
+- Navegador: saldo inicial de R$ 2.000 e PIX de R$ 50 deram R$ 1.950, com receitas do mês em zero

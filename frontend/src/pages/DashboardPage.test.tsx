@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import DashboardPage from "./DashboardPage";
 
-vi.mock("../api", () => ({ api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
+vi.mock("../api", () => ({
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
 
 describe("DashboardPage", () => {
   it("não mostra R$ 0,00 como se fosse real quando o painel falha", async () => {
@@ -12,7 +14,7 @@ describe("DashboardPage", () => {
     render(<DashboardPage categories={[]} onCategories={vi.fn()} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar");
-    expect(screen.getAllByText("—")).toHaveLength(3);
+    expect(screen.getAllByText("—")).toHaveLength(4);
     expect(screen.queryByText(/R\$\s?0,00/)).toBeNull();
   });
 
@@ -151,5 +153,39 @@ describe("DashboardPage", () => {
     expect(button).toBeDisabled();
     finish();
     await waitFor(() => expect(screen.queryByText(/Aluguel termina/)).not.toBeInTheDocument());
+  });
+
+  it("mostra o saldo em conta e grava o saldo inicial negativo", async () => {
+    vi.mocked(api.get).mockImplementation((async (url: string) => {
+      if (url === "/recurrences/ending") return { data: { recurrences: [] } };
+      if (url === "/dashboard/summary") {
+        return { data: { totalIncome: 0, totalExpense: 50, netBalance: -50 } };
+      }
+      if (url === "/dashboard/balance") {
+        return { data: { balance: 1950, openingBalance: null, openingBalanceDate: null } };
+      }
+      return { data: { data: [] } };
+    }) as never);
+    vi.mocked(api.put).mockResolvedValue({
+      data: { balance: -120.5, openingBalance: -120.5, openingBalanceDate: "2026-12-01" },
+    });
+    render(<DashboardPage categories={[]} onCategories={vi.fn()} />);
+
+    expect(await screen.findByText(/1\.950,00/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    const input = screen.getByLabelText("Saldo inicial");
+    await userEvent.clear(input);
+    await userEvent.type(input, "12050");
+    await userEvent.click(screen.getByLabelText("Saldo negativo"));
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith("/dashboard/balance", {
+        value: -120.5,
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    );
+    expect(await screen.findByText(/-R\$\s?120,50/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -38,21 +38,24 @@ enum GoalStatus {
 }
 
 model User {
-  id            String         @id @default(uuid(7))
-  name          String
-  email         String         @unique
-  emailVerified Boolean        @default(false)
-  image         String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  preference    Json?
-  categories    Category[]
-  transactions  Transaction[]
-  goals         Goal[]
-  sessions      Session[]
-  accounts      Account[]
-  cards         Card[]
-  recurrences   Recurrence[]
+  id                 String        @id @default(uuid(7))
+  name               String
+  email              String        @unique
+  emailVerified      Boolean       @default(false)
+  image              String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  preference         Json?
+  /// Saldo em conta num dia de partida; lançamentos de conta a partir desse dia somam a ele.
+  openingBalance     Decimal?      @db.Decimal(15, 2)
+  openingBalanceDate DateTime?
+  categories         Category[]
+  transactions       Transaction[]
+  goals              Goal[]
+  sessions           Session[]
+  accounts           Account[]
+  cards              Card[]
+  recurrences        Recurrence[]
 }
 
 /// Tabelas abaixo pertencem ao Better Auth: o formato é o que a biblioteca espera.

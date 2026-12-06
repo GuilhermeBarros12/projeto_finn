@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, CreditCard, Plus, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { api } from "../api";
 import { RecentTransactions } from "../components/RecentTransactions";
+import { OpeningBalanceModal } from "../components/OpeningBalanceModal";
 import { StatCard } from "../components/StatCard";
 import { TransactionModal } from "../components/TransactionModal";
 import { apiErrorMessage, currentMonth, money, todayInput } from "../lib/format";
 import type {
+  AccountBalance,
   Card,
   Category,
   EndingRecurrence,
@@ -39,6 +41,8 @@ export default function DashboardPage({
   onCategories,
 }: DashboardPageProps) {
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [account, setAccount] = useState<AccountBalance | null>(null);
+  const [adjustingBalance, setAdjustingBalance] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,13 +54,15 @@ export default function DashboardPage({
     setError("");
 
     try {
-      const [summaryResponse, transactionResponse] = await Promise.all([
+      const [summaryResponse, balanceResponse, transactionResponse] = await Promise.all([
         api.get<Summary>("/dashboard/summary", {
           params: { month, year },
         }),
+        api.get<AccountBalance>("/dashboard/balance"),
         api.get<{ data: Transaction[] }>("/transactions", { params: { limit: 8 } }),
       ]);
       setSummary(summaryResponse.data);
+      setAccount(balanceResponse.data);
       setTransactions(transactionResponse.data.data);
     } catch (requestError) {
       setError(apiErrorMessage(requestError, "Não foi possível carregar o painel."));
@@ -169,7 +175,24 @@ export default function DashboardPage({
           {endingError}
         </p>
       )}
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Saldo em conta"
+          value={account ? money(account.balance) : "—"}
+          tone={account && account.balance < 0 ? "negative" : "neutral"}
+          icon={<Landmark size={20} />}
+          hint="Sem compras no cartão"
+          action={
+            account && (
+              <button
+                onClick={() => setAdjustingBalance(true)}
+                className="rounded-full bg-slate-900/8 px-3 py-1.5 font-semibold transition hover:bg-slate-900/15"
+              >
+                Ajustar saldo
+              </button>
+            )
+          }
+        />
         <StatCard
           label="Receitas do mês"
           value={summary ? money(summary.totalIncome) : "—"}
@@ -213,6 +236,13 @@ export default function DashboardPage({
           onSaved={async () => {
             await Promise.all([load(), loadEnding()]);
           }}
+        />
+      )}
+      {adjustingBalance && account && (
+        <OpeningBalanceModal
+          current={account}
+          onClose={() => setAdjustingBalance(false)}
+          onSaved={setAccount}
         />
       )}
     </main>
